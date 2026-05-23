@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Literary Legends: The English III Exam</title>
+    <style>
+        :root {
+            --primary: #00ffcc;
+            --secondary: #ff007f;
+            --bg-dark: #0f0f1a;
+            --panel-bg: rgba(20, 20, 35, 0.9);
+            --text-light: #e0e0ff;
+            --damage: #ff3333;
+            --heal: #33ff33;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: var(--text-light);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #canvas-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.6;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 100vh;
+            max-height: 800px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.2);
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: rgba(15, 15, 26, 0.95);
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Typography */
+        h1 {
+            font-size: 4rem;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            text-shadow: 0 0 15px var(--primary);
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            font-size: 2.5rem;
+            color: var(--secondary);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        p {
+            font-size: 1.2rem;
+            text-align: center;
+            line-height: 1.6;
+            max-width: 600px;
+        }
+
+        /* Buttons */
+        .btn {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 10px;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: #000;
+            box-shadow: 0 0 20px var(--primary);
+            transform: scale(1.05);
+        }
+
+        .btn-secondary {
+            border-color: var(--secondary);
+            color: var(--secondary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--secondary);
+            color: #fff;
+            box-shadow: 0 0 20px var(--secondary);
+        }
+
+        /* Battle UI */
+        #battle-screen {
+            justify-content: space-between;
+            background: transparent;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 20px;
+        }
+
+        .entity-card {
+            background: var(--panel-bg);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            width: 40%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.1s;
+        }
+
+        .entity-name {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #boss-name { color: var(--secondary); }
+        #player-name { color: var(--primary); }
+
+        .health-bar-container {
+            width: 100%;
+            height: 25px;
+            background: #333;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #555;
+            position: relative;
+        }
+
+        .health-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ff0055, #ff0000);
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .player-health .health-bar {
+            background: linear-gradient(90deg, #00ffcc, #00b38f);
+        }
+
+        .hp-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .arena {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .boss-sprite {
+            font-size: 100px;
+            animation: float 3s ease-in-out infinite;
+            filter: drop-shadow(0 0 20px var(--secondary));
+            transition: all 0.3s;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-20px) scale(1.05); }
+            100% { transform: translateY(0px); }
+        }
+
+        .shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+
+        /* Action Menu */
+        .action-menu {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            padding: 20px;
+            background: var(--panel-bg);
+            border-top: 2px solid var(--primary);
+        }
+
+        .action-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--primary);
+            color: white;
+            padding: 15px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .action-btn span {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        .action-btn:hover {
+            background: var(--primary);
+            color: black;
+            transform: translateY(-2px);
+        }
+        .action-btn:hover span { color: #333; }
+
+        /* Modal / Question Screen */
+        #question-modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+            padding: 40px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .question-box {
+            background: #1a1a2e;
+            border: 2px solid var(--primary);
+            padding: 30px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.1);
+        }
+
+        .timer-bar {
+            width: 100%;
+            height: 10px;
+            background: #333;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .timer-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--primary);
+            border-radius: 5px;
+            transition: width 0.1s linear;
+        }
+
+        .question-text {
+            font-size: 1.8rem;
+            margin-bottom: 30px;
+            line-height: 1.4;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #555;
+            color: white;
+            padding: 20px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: 0.2s;
+        }
+
+        .option-btn:hover {
+            background: rgba(0, 255, 204, 0.2);
+            border-color: var(--primary);
+        }
+
+        .option-btn.correct { background: #00cc44; border-color: #00ff55; color: black; }
+        .option-btn.wrong { background: #cc0000; border-color: #ff3333; color: white; }
+
+        /* Floating text effects */
+        .floating-text {
+            position: absolute;
+            font-size: 2rem;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 1.5s ease-out forwards;
+            z-index: 100;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            50% { transform: translateY(-50px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-100px) scale(1); }
+        }
+
+        .stat-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 10px 20px;
+            background: #000;
+            font-size: 1.2rem;
+            color: var(--primary);
+            border-bottom: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-bg"></canvas>
+
+    <div id="game-container">
+        
+        <!-- MAIN MENU -->
+        <div id="screen-menu" class="screen active">
+            <h1>Literary Legends</h1>
+            <h2>Honors English III Exam</h2>
+            <p>Master the Major Works, Literary Periods, Vocabulary, and Grammar to defeat the Guardians of Literature.</p>
+            <br>
+            <button class="btn" onclick="game.startGame()">Start Exam Battle</button>
+            <button class="btn btn-secondary" onclick="document.getElementById('screen-tutorial').classList.add('active'); document.getElementById('screen-menu').classList.remove('active');">How to Play</button>
+        </div>
+
+        <!-- TUTORIAL -->
+        <div id="screen-tutorial" class="screen">
+            <h2>How to Play</h2>
+            <p style="text-align: left; font-size: 1.1rem;">
+                ⚔️ <strong>Choose Your Attack:</strong> Select an attack based on the study guide category. <br><br>
+                📖 <strong>Major Works Strike:</strong> High damage. Questions on Gatsby, Crucible, etc.<br>
+                🎭 <strong>Literary Terms:</strong> Medium damage. Questions on devices and periods.<br>
+                🗣️ <strong>Vocab Barrage:</strong> Quick timer. Tests Sadlier-Oxford vocabulary.<br>
+                📝 <strong>Grammar Shield:</strong> Heals you. Tests punctuation and structure.<br><br>
+                ⏱️ <strong>Answer Quickly!</strong> Faster answers deal more damage.<br>
+                ☠️ <strong>Missed Questions:</strong> The Boss will counter-attack!
+            </p>
+            <button class="btn" onclick="document.getElementById('screen-menu').classList.add('active'); document.getElementById('screen-tutorial').classList.remove('active');">Back</button>
+        </div>
+
+        <!-- BATTLE SCREEN -->
+        <div id="screen-battle" class="screen" style="padding:0;">
+            <div class="stat-bar">
+                <span id="score-display">Score: 0</span>
+                <span id="streak-display">Streak: x1</span>
+            </div>
+            
+            <div class="hud">
+                <div class="entity-card player-health">
+                    <div class="entity-name" id="player-name">Student Scholar</div>
+                    <div class="health-bar-container">
+                        <div class="health-bar" id="player-hp-bar"></div>
+                        <span class="hp-text" id="player-hp-text">100/100</span>
+                    </div>
+                </div>
+
+                <div class="entity-card">
+                    <div class="entity-name" id="boss-name">The Puritan</div>
+                    <div class="health-bar-container">
+                        <div class="health-bar" id="boss-hp-bar"></div>
+                        <span class="hp-text" id="boss-hp-text">100/100</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="arena">
+                <div id="boss-sprite" class="boss-sprite">📜</div>
+            </div>
+
+            <div class="action-menu">
+                <button class="action-btn" onclick="game.triggerQuestion('works')">
+                    Major Works Strike
+                    <span>(High DMG | Deep Knowledge)</span>
+                </button>
+                <button class="action-btn" onclick="game.triggerQuestion('terms')">
+                    Literary Terms Array
+                    <span>(Med DMG | Devices & Periods)</span>
+                </button>
+                <button class="action-btn" onclick="game.triggerQuestion('vocab')">
+                    Vocab Barrage
+                    <span>(Fast DMG | Sadlier-Oxford)</span>
+                </button>
+                <button class="action-btn" onclick="game.triggerQuestion('grammar')" style="border-color: #33ff33;">
+                    Grammar Shield
+                    <span style="color: #33ff33;">(Heals Player | Syntax check)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- QUESTION MODAL -->
+        <div id="question-modal">
+            <div class="question-box">
+                <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+                <h3 id="category-title" style="color:var(--secondary); text-transform:uppercase; margin-top:0;">Category</h3>
+                <div class="question-text" id="q-text">Question goes here?</div>
+                <div class="options-grid" id="q-options">
+                    <!-- Options populated via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME OVER / VICTORY -->
+        <div id="screen-end" class="screen">
+            <h1 id="end-title">Game Over</h1>
+            <h2 id="end-score">Final Score: 0</h2>
+            <p id="end-msg">The literature was too dense this time...</p>
+            <br>
+            <button class="btn" onclick="location.reload()">Study & Retry</button>
+        </div>
+
+    </div>
+
+<script>
+/**
+ * PARTICLE BACKGROUND SYSTEM
+ */
+const canvas = document.getElementById('canvas-bg');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let particles = [];
+const chars = ['A', 'E', 'I', 'O', 'U', '"', '?', '!', ',', '.', '§', '¶', 'Gatsby', 'Proctor', 'Raven', 'Walden'];
+
+class Particle {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 15 + 10;
+        this.speedY = Math.random() * 1 + 0.5;
+        this.text = chars[Math.floor(Math.random() * chars.length)];
+        this.opacity = Math.random() * 0.5 + 0.1;
+    }
+    update() {
+        this.y -= this.speedY;
+        if (this.y < -50) {
+            this.y = canvas.height + 50;
+            this.x = Math.random() * canvas.width;
+        }
+    }
+    draw() {
+        ctx.fillStyle = `rgba(0, 255, 204, ${this.opacity})`;
+        ctx.font = `${this.size}px monospace`;
+        ctx.fillText(this.text, this.x, this.y);
+    }
+}
+
+function initParticles() {
+    for (let i = 0; i < 50; i++) particles.push(new Particle());
+}
+
+function animateParticles() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => { p.update(); p.draw(); });
+    requestAnimationFrame(animateParticles);
+}
+initParticles();
+animateParticles();
+
+
+/**
+ * QUESTION DATABASE based on Honors English III Study Guide
+ */
+const questionsData = {
+    works: [
+        { q: "In 'The Crucible', what historical event is the play serving as an allegory for?", o: ["The Holocaust", "McCarthyism / The Red Scare", "The Civil War", "The Salem Witch Trials of 1950"], a: 1 },
+        { q: "What does the green light at the end of Daisy's dock symbolize in 'The Great Gatsby'?", o: ["Greed and money", "Envy", "Gatsby's unreachable hopes and dreams", "The passage of time"], a: 2 },
+        { q: "Who is the author of 'Into the Wild'?", o: ["Jon Krakauer", "Henry David Thoreau", "F. Scott Fitzgerald", "Arthur Miller"], a: 0 },
+        { q: "In 'A Raisin in the Sun', what does Mama's plant symbolize?", o: ["Her dead husband", "Her care and dream for a family home", "Financial wealth", "Assimilation"], a: 1 },
+        { q: "Which Romantic author wrote 'The Raven'?", o: ["Emily Dickinson", "Walt Whitman", "Edgar Allan Poe", "Henry Wadsworth Longfellow"], a: 2 },
+        { q: "In 'To Build a Fire', what literary period is best represented by the unforgiving, indifferent nature?", o: ["Romanticism", "Realism/Naturalism", "Modernism", "Colonialism"], a: 1 },
+        { q: "Which short story features a protagonist whose husband confines her to a room, leading to her mental breakdown?", o: ["The Story of an Hour", "A Rose for Emily", "The Yellow Wallpaper", "Born of Man and Woman"], a: 2 },
+        { q: "Which author famously wrote 'Because I could not stop for Death'?", o: ["Walt Whitman", "Emily Dickinson", "Kate Chopin", "William Faulkner"], a: 1 },
+        { q: "In 'A Rose for Emily', what is found on the pillow next to Homer Barron's skeleton?", o: ["A rose", "A suicide note", "A long strand of iron-gray hair", "A bottle of arsenic"], a: 2 },
+        { q: "Which essay by Thoreau explores the idea of peaceful resistance against unjust laws?", o: ["Nature", "Self-Reliance", "Walden", "Civil Disobedience"], a: 3 }
+    ],
+    terms: [
+        { q: "A contrast between expectation and reality is known as:", o: ["Foreshadowing", "Irony", "Tone", "Allusion"], a: 1 },
+        { q: "Giving human qualities to non-human things is:", o: ["Metaphor", "Simile", "Personification", "Imagery"], a: 2 },
+        { q: "Which literary period focuses heavily on emotion, individualism, and nature over reason?", o: ["Realism", "Modernism", "Romanticism", "Puritanism"], a: 2 },
+        { q: "A direct comparison between two unlike things WITHOUT using 'like' or 'as' is a:", o: ["Simile", "Metaphor", "Allusion", "Symbol"], a: 1 },
+        { q: "A character who undergoes significant internal change throughout a story is a:", o: ["Static Character", "Dynamic Character", "Flat Character", "Foil"], a: 1 },
+        { q: "The Puritans favored a writing style that was simple and direct. This is known as:", o: ["Flowery Style", "Gothic Style", "Plain Style", "Modernist Style"], a: 2 },
+        { q: "When a writer references a well-known historical event, person, or piece of art, it is an:", o: ["Allusion", "Illusion", "Analogy", "Allegory"], a: 0 },
+        { q: "Which literary period, emerging post-WWI, features fragmentation, loss, and disjointed timelines?", o: ["Realism", "Romanticism", "Colonialism", "Modernism"], a: 3 },
+        { q: "The repetition of initial consonant sounds (e.g., 'weak and weary') is called:", o: ["Assonance", "Alliteration", "Rhyme", "Meter"], a: 1 },
+        { q: "The author's attitude toward their subject is known as:", o: ["Mood", "Theme", "Voice", "Tone"], a: 3 }
+    ],
+    vocab: [
+        { q: "Choose the correct synonym for 'assuage':", o: ["Aggravate", "Pacify / Alleviate", "Ignore", "Condemn"], a: 1 },
+        { q: "Choose the correct synonym for 'approbation':", o: ["Disapproval", "Approval / Commendation", "Hesitation", "Fear"], a: 1 },
+        { q: "If something is 'hackneyed', it is:", o: ["Original", "Dangerous", "Overused / Cliche", "Expensive"], a: 2 },
+        { q: "What does 'hiatus' mean?", o: ["A continuous flow", "A mountain peak", "A break or interruption", "A sudden storm"], a: 2 },
+        { q: "An indirect, usually derogatory hint or implication is an:", o: ["Innuendo", "Approbation", "Epitome", "Ascribe"], a: 0 },
+        { q: "Actions that are deserving of praise or reward are:", o: ["Slovenly", "Meritorious", "Nebulous", "Fractious"], a: 1 },
+        { q: "To go beyond the limits of; to overstep or exceed is to:", o: ["Extricate", "Transcend", "Commiserate", "Enjoin"], a: 1 },
+        { q: "To 'elicit' means to:", o: ["Hide away", "Draw forth or bring out", "Break apart", "Complain bitterly"], a: 1 },
+        { q: "Which word means to express sorrow or pity for; sympathize with?", o: ["Commiserate", "Acculturation", "Ascribe", "Cajole"], a: 0 },
+        { q: "A 'coalition' is best defined as:", o: ["A deep pit", "An alliance or union", "A sudden disease", "A harsh punishment"], a: 1 }
+    ],
+    grammar: [
+        { q: "Which sentence avoids being a run-on?", o: ["I like English I study every night.", "I like English, I study every night.", "I like English; I study every night.", "I like English and I study every night no breaks."], a: 2 },
+        { q: "Which uses a semicolon correctly?", o: ["Because I studied; I passed.", "I passed the test; and I was happy.", "Gatsby loved Daisy; however, she was married.", "The characters include: Proctor; Abigail; and Parris."], a: 2 },
+        { q: "Identify the sentence with correct subject-verb agreement:", o: ["The group of students are reading.", "The group of students is reading.", "The students is reading.", "A group of students have read."], a: 1 },
+        { q: "Which of the following is a sentence fragment?", o: ["She ran.", "Because he was tired after the long exam.", "Stop.", "The book was dense."], a: 1 },
+        { q: "Which correctly uses commonly confused words?", o: ["There going to their house over they're.", "They're going to there house over their.", "They're going to their house over there.", "Their going to they're house over there."], a: 2 },
+        { q: "Which sentence avoids a comma splice?", o: ["The raven tapped, Poe answered.", "The raven tapped, so Poe answered.", "The raven tapped, however Poe answered.", "The raven tapped, and then, Poe answered, quickly."], a: 1 },
+        { q: "An independent clause...", o: ["Cannot stand alone.", "Requires a conjunction.", "Expresses a complete thought and can stand alone.", "Functions only as an adjective."], a: 2 },
+        { q: "Choose the correct parts of speech: In 'He ran quickly', 'quickly' is an:", o: ["Adjective", "Adverb", "Noun", "Preposition"], a: 1 },
+        { q: "Which punctuation mark is used to introduce a list or emphasize a point?", o: ["Semicolon", "Comma", "Colon", "Hyphen"], a: 2 },
+        { q: "Which conjunction correctly joins these independent clauses: 'It rained heavily. We stayed inside.'", o: ["Because", "Therefore", "So", "However"], a: 2 }
+    ]
+};
+
+/**
+ * GAME ENGINE
+ */
+class EnglishGame {
+    constructor() {
+        this.maxPlayerHP = 100;
+        this.playerHP = this.maxPlayerHP;
+        this.score = 0;
+        this.streak = 1;
+        
+        this.bosses = [
+            { name: "The Puritan (Early)", hp: 100, maxHp: 100, sprite: "⛪" },
+            { name: "The Raven (Romantic)", hp: 150, maxHp: 150, sprite: "🐦‍⬛" },
+            { name: "The Machine (Realist)", hp: 200, maxHp: 200, sprite: "⚙️" },
+            { name: "The Fragment (Modern)", hp: 250, maxHp: 250, sprite: "🧩" }
+        ];
+        this.currentBossIndex = 0;
+
+        this.currentCategory = null;
+        this.currentQuestion = null;
+        this.timer = null;
+        this.timeLeft = 100;
+
+        // Shuffle questions
+        for (let cat in questionsData) {
+            questionsData[cat].sort(() => Math.random() - 0.5);
+        }
+        this.qIndexes = { works: 0, terms: 0, vocab: 0, grammar: 0 };
+    }
+
+    startGame() {
+        document.getElementById('screen-menu').classList.remove('active');
+        document.getElementById('screen-battle').classList.add('active');
+        this.updateHUD();
+        this.loadBoss();
+    }
+
+    loadBoss() {
+        if (this.currentBossIndex >= this.bosses.length) {
+            this.triggerVictory();
+            return;
+        }
+        const boss = this.bosses[this.currentBossIndex];
+        document.getElementById('boss-name').innerText = boss.name;
+        document.getElementById('boss-sprite').innerText = boss.sprite;
+        this.updateHUD();
+        this.createFloatingText("Boss Appeared!", '#ff007f');
+    }
+
+    updateHUD() {
+        // Player
+        const pPct = Math.max(0, (this.playerHP / this.maxPlayerHP) * 100);
+        document.getElementById('player-hp-bar').style.width = pPct + '%';
+        document.getElementById('player-hp-text').innerText = `${Math.floor(this.playerHP)}/${this.maxPlayerHP}`;
+
+        // Boss
+        const boss = this.bosses[this.currentBossIndex];
+        if (boss) {
+            const bPct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+            document.getElementById('boss-hp-bar').style.width = bPct + '%';
+            document.getElementById('boss-hp-text').innerText = `${Math.floor(boss.hp)}/${boss.maxHp}`;
+        }
+
+        document.getElementById('score-display').innerText = `Score: ${this.score}`;
+        document.getElementById('streak-display').innerText = `Streak: x${this.streak}`;
+    }
+
+    triggerQuestion(category) {
+        this.currentCategory = category;
+        const qList = questionsData[category];
+        let idx = this.qIndexes[category];
+        
+        if (idx >= qList.length) {
+            // reset list if we run out
+            questionsData[category].sort(() => Math.random() - 0.5);
+            this.qIndexes[category] = 0;
+            idx = 0;
+        }
+
+        this.currentQuestion = qList[idx];
+        this.qIndexes[category]++;
+
+        // UI Setup
+        const modal = document.getElementById('question-modal');
+        const qText = document.getElementById('q-text');
+        const qOptions = document.getElementById('q-options');
+        const catTitle = document.getElementById('category-title');
+
+        const catNames = {
+            works: "Major Works Strike",
+            terms: "Literary Terms Array",
+            vocab: "Vocab Barrage",
+            grammar: "Grammar Shield"
+        };
+        catTitle.innerText = catNames[category];
+        qText.innerText = this.currentQuestion.q;
+        
+        qOptions.innerHTML = '';
+        this.currentQuestion.o.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => this.answerQuestion(i, btn);
+            qOptions.appendChild(btn);
+        });
+
+        modal.style.display = 'flex';
+        
+        // Timer
+        this.timeLeft = 100;
+        document.getElementById('timer-fill').style.width = '100%';
+        clearInterval(this.timer);
+        this.timer = setInterval(() => {
+            this.timeLeft -= category === 'vocab' ? 1.5 : 0.8; // Vocab goes faster
+            document.getElementById('timer-fill').style.width = Math.max(0, this.timeLeft) + '%';
+            
+            if (this.timeLeft <= 0) {
+                clearInterval(this.timer);
+                this.handleTimeout();
+            }
+        }, 100);
+    }
+
+    answerQuestion(selectedIndex, btnElement) {
+        clearInterval(this.timer);
+        
+        const isCorrect = (selectedIndex === this.currentQuestion.a);
+        const options = document.querySelectorAll('.option-btn');
+        
+        options[this.currentQuestion.a].classList.add('correct');
+        if (!isCorrect) {
+            btnElement.classList.add('wrong');
+        }
+
+        // Disable clicks
+        options.forEach(b => b.style.pointerEvents = 'none');
+
+        setTimeout(() => {
+            document.getElementById('question-modal').style.display = 'none';
+            this.resolveTurn(isCorrect);
+        }, 1000);
+    }
+
+    handleTimeout() {
+        const options = document.querySelectorAll('.option-btn');
+        options.forEach(b => b.style.pointerEvents = 'none');
+        options[this.currentQuestion.a].classList.add('correct');
+        
+        setTimeout(() => {
+            document.getElementById('question-modal').style.display = 'none';
+            this.resolveTurn(false, true);
+        }, 1000);
+    }
+
+    resolveTurn(isCorrect, isTimeout = false) {
+        const boss = this.bosses[this.currentBossIndex];
+        
+        if (isCorrect) {
+            // Calculate Damage
+            let dmg = 0;
+            let timeBonus = Math.floor(this.timeLeft / 10);
+            
+            if (this.currentCategory === 'works') dmg = 25 + timeBonus;
+            if (this.currentCategory === 'terms') dmg = 15 + timeBonus;
+            if (this.currentCategory === 'vocab') dmg = 10 + (timeBonus * 2);
+            
+            // Heal if grammar
+            if (this.currentCategory === 'grammar') {
+                let heal = 20 + timeBonus;
+                this.playerHP = Math.min(this.maxPlayerHP, this.playerHP + heal);
+                this.createFloatingText(`+${heal} HP`, '#33ff33', true);
+                dmg = 5; // tiny damage
+            }
+
+            dmg = Math.floor(dmg * (1 + (this.streak * 0.1)));
+            boss.hp -= dmg;
+            this.score += dmg * 10;
+            this.streak++;
+
+            this.createFloatingText(`-${dmg}`, '#ff0055');
+            this.shakeElement('boss-sprite');
+
+        } else {
+            // Player takes damage
+            this.streak = 1;
+            let bossDmg = 15 + (this.currentBossIndex * 5);
+            if (isTimeout) bossDmg += 10;
+            
+            this.playerHP -= bossDmg;
+            this.createFloatingText(`-${bossDmg}`, '#ff0000', true);
+            this.shakeElement('game-container');
+        }
+
+        this.updateHUD();
+
+        // Check death
+        if (this.playerHP <= 0) {
+            setTimeout(() => this.triggerGameOver(), 500);
+            return;
+        }
+
+        if (boss.hp <= 0) {
+            setTimeout(() => {
+                this.currentBossIndex++;
+                this.streak += 2; // Bonus streak for kill
+                this.createFloatingText("Boss Defeated!", '#00ffcc');
+                this.loadBoss();
+            }, 800);
+        }
+    }
+
+    createFloatingText(msg, color, isPlayer = false) {
+        const arena = document.querySelector('.arena');
+        const el = document.createElement('div');
+        el.className = 'floating-text';
+        el.innerText = msg;
+        el.style.color = color;
+        
+        if (isPlayer) {
+            el.style.left = '20%';
+            el.style.top = '30%';
+        } else {
+            el.style.left = '50%';
+            el.style.top = '40%';
+            el.style.transform = 'translate(-50%, 0)';
+        }
+
+        arena.appendChild(el);
+        setTimeout(() => el.remove(), 1500);
+    }
+
+    shakeElement(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('shake');
+        void el.offsetWidth; // trigger reflow
+        el.classList.add('shake');
+        setTimeout(() => el.classList.remove('shake'), 400);
+    }
+
+    triggerGameOver() {
+        document.getElementById('screen-battle').classList.remove('active');
+        const endScreen = document.getElementById('screen-end');
+        endScreen.classList.add('active');
+        document.getElementById('end-title').innerText = "Exam Failed";
+        document.getElementById('end-title').style.color = "var(--damage)";
+        document.getElementById('end-score').innerText = `Final Score: ${this.score}`;
+        document.getElementById('end-msg').innerText = "The literary works overwhelmed you. Review your guide and try again!";
+    }
+
+    triggerVictory() {
+        document.getElementById('screen-battle').classList.remove('active');
+        const endScreen = document.getElementById('screen-end');
+        endScreen.classList.add('active');
+        document.getElementById('end-title').innerText = "A+ SCHOLAR";
+        document.getElementById('end-title').style.color = "var(--primary)";
+        document.getElementById('end-score').innerText = `Final Score: ${this.score}`;
+        document.getElementById('end-msg').innerText = "You have mastered the literature of Honors English III and conquered the final exam!";
+    }
+}
+
+// Init
+const game = new EnglishGame();
+
+</script>
+</body>
+</html>
